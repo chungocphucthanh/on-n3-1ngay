@@ -1,0 +1,34 @@
+# Python virtual environments & caches
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Frontend build & dependencies (not needed for Streamlit Cloud)
+frontend/node_modules/
+frontend/dist/
+
+# Large raw/staging/backup data & SQLite WAL artifacts (keep n3_exam_hub.db, processed_media/, processed_audio/)
+data/n3_exam_hub.backup.db
+data/raw_web/
+data/staging/
+data/tmp_audio/
+data/.streamlit_user_state.json
+data/local_inventory.json
+data/ingestion_report.json
+*.db-wal
+*.db-shm
+*.db-journal
+
+# Logs, secrets & OS files
+*.log
+.env
+.env.*
+.streamlit/secrets.toml
+.DS_Store
+Thumbs.db

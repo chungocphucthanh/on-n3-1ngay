@@ -1,0 +1,584 @@
+{
+  "version": "1.0.0",
+  "base_url": "http://127.0.0.1:8000",
+  "conventions": {
+    "encoding": "UTF-8",
+    "options_indexing": "1-based (1..3 for Choukai Mondai 4 & 5, 1..4 for all other Mondai)",
+    "section_codes": ["moji_goi", "bunpou_dokkai", "choukai"],
+    "skill_domains": ["kanji", "vocab", "grammar", "reading", "listening", "speaking"],
+    "jlpt_n3_pass_rule": "col1 >= 19 AND col2 >= 19 AND col3 >= 19 AND (col1 + col2 + col3) >= 95"
+  },
+  "endpoints": {
+    "GET /api/health": {
+      "response": {
+        "status": "ok",
+        "db_ready": true,
+        "ffmpeg_available": true
+      }
+    },
+    "GET /api/dashboard/summary": {
+      "response": {
+        "totals": {
+          "exams": "int",
+          "full_mocks": "int",
+          "section_packs": "int",
+          "skill_drills": "int",
+          "active_questions": "int",
+          "quarantine_questions": "int",
+          "vocab_cards": "int",
+          "kanji_entries": "int",
+          "grammar_points": "int",
+          "listening_clips": "int"
+        },
+        "skill_stats": [
+          {
+            "skill_domain": "string",
+            "total": "int",
+            "attempted": "int",
+            "correct": "int",
+            "accuracy_pct": "float"
+          }
+        ],
+        "predicted_jlpt": {
+          "col1_language": "int",
+          "col2_reading": "int",
+          "col3_listening": "int",
+          "total": "int",
+          "predicted_pass": "bool",
+          "basis_attempts": "int"
+        },
+        "srs_due_today": {
+          "mistakes_due": "int",
+          "flashcards_due": "int"
+        },
+        "recent_attempts": [
+          {
+            "attempt_id": "int",
+            "exam_title": "string",
+            "mode": "full_mock | section_pack | skill_drill",
+            "status": "in_progress | completed | abandoned",
+            "started_at": "string",
+            "completed_at": "string | null",
+            "col1_score": "int | null",
+            "col2_score": "int | null",
+            "col3_score": "int | null",
+            "total_score": "int | null",
+            "passed": "bool | null"
+          }
+        ]
+      }
+    },
+    "GET /api/exams": {
+      "query": {
+        "exam_type": "optional: full_mock | section_pack | skill_drill"
+      },
+      "response": {
+        "exams": [
+          {
+            "id": "int",
+            "title": "string",
+            "exam_type": "full_mock | section_pack | skill_drill",
+            "is_official_format": "bool",
+            "description": "string",
+            "total_questions": "int",
+            "total_duration_sec": "int",
+            "sections": [
+              {
+                "id": "int",
+                "section_code": "moji_goi | bunpou_dokkai | choukai",
+                "title": "string",
+                "time_limit_sec": "int",
+                "order_index": "int",
+                "question_count": "int"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "GET /api/exams/{exam_id}": {
+      "response": {
+        "id": "int",
+        "title": "string",
+        "exam_type": "string",
+        "is_official_format": "bool",
+        "description": "string",
+        "sections": "SectionSummary[]"
+      }
+    },
+    "POST /api/exams/start": {
+      "request": {
+        "exam_id": "int",
+        "section_code": "optional: moji_goi | bunpou_dokkai | choukai",
+        "strict_mode": "bool (default false)"
+      },
+      "response": {
+        "attempt_id": "int",
+        "mode": "full_mock | section_pack | skill_drill",
+        "strict_mode": "bool",
+        "exam": {
+          "id": "int",
+          "title": "string",
+          "exam_type": "string"
+        },
+        "sections": "SectionSummary[]",
+        "active_section_code": "moji_goi | bunpou_dokkai | choukai",
+        "time_limit_sec": "int",
+        "passages": [
+          {
+            "id": "int",
+            "mondai_number": "int",
+            "title": "string",
+            "content_ja": "string",
+            "content_furigana_html": "string | null (null during live exam)",
+            "media_image_url": "string | null"
+          }
+        ],
+        "questions": [
+          {
+            "id": "int",
+            "section_code": "string",
+            "passage_id": "int | null",
+            "skill_domain": "string",
+            "mondai_number": "int",
+            "question_number": "int",
+            "stem_ja": "string",
+            "stem_furigana_html": "string | null (null during live exam)",
+            "options": "string[] (len 3 for Choukai M4-5, len 4 otherwise; ['1','2','3'] placeholders when hide_option_text_in_exam=true)",
+            "hide_option_text_in_exam": "bool",
+            "star_target_index": "int | null (1..4)",
+            "weight": "float",
+            "audio_url": "string | null",
+            "image_url": "string | null",
+            "tags": "string[]"
+          }
+        ],
+        "saved_answers": [
+          {
+            "question_id": "int",
+            "selected_option": "int | null",
+            "star_order": "int[] | null",
+            "is_flagged": "bool",
+            "time_spent_sec": "float"
+          }
+        ]
+      }
+    },
+    "POST /api/drills/generate": {
+      "request": {
+        "skill_domain": "kanji | vocab | grammar | star_puzzle | reading | listening | speaking",
+        "mondai_numbers": "int[] | null",
+        "tags": "string[] | null",
+        "limit": "int (default 20, 1..100)",
+        "time_limit_sec": "int | null (default limit * 45)"
+      },
+      "response": {
+        "attempt_id": "int",
+        "mode": "skill_drill",
+        "section_code": "moji_goi | bunpou_dokkai | choukai",
+        "time_limit_sec": "int",
+        "passages": "ExamPassage[]",
+        "questions": "ExamQuestion[]"
+      }
+    },
+    "GET /api/attempts/{attempt_id}": {
+      "query": {
+        "section_code": "optional: moji_goi | bunpou_dokkai | choukai"
+      },
+      "response": {
+        "attempt_id": "int",
+        "exam": "object",
+        "mode": "string",
+        "strict_mode": "bool",
+        "status": "in_progress | completed | abandoned",
+        "current_section_code": "string | null",
+        "sections": "SectionSummary[]",
+        "active_section_code": "string | null",
+        "time_limit_sec": "int",
+        "passages": "ExamPassage[] | GradedPassage[]",
+        "questions": "ExamQuestion[] | GradedQuestion[]",
+        "saved_answers": "SavedAnswer[]",
+        "section_results": "SectionResult[]",
+        "final_jlpt_result": "FinalJlptResult | null"
+      }
+    },
+    "POST /api/attempts/{attempt_id}/save-progress": {
+      "request": {
+        "section_code": "optional: string",
+        "answers": [
+          {
+            "question_id": "int",
+            "selected_option": "int | null",
+            "star_order": "int[] | null",
+            "is_flagged": "bool",
+            "time_spent_sec": "float"
+          }
+        ]
+      },
+      "response": {
+        "saved_count": "int",
+        "attempt_id": "int"
+      }
+    },
+    "POST /api/attempts/{attempt_id}/submit-section": {
+      "request": {
+        "section_code": "moji_goi | bunpou_dokkai | choukai",
+        "answers": [
+          {
+            "question_id": "int",
+            "selected_option": "int | null",
+            "star_order": "int[] | null",
+            "is_flagged": "bool",
+            "time_spent_sec": "float"
+          }
+        ]
+      },
+      "response": {
+        "attempt_id": "int",
+        "section_result": {
+          "section_code": "string",
+          "raw_earned_weight": "float",
+          "raw_max_weight": "float",
+          "scaled_score_60": "int",
+          "correct_count": "int",
+          "total_count": "int",
+          "accuracy_pct": "float",
+          "avg_time_sec": "float"
+        },
+        "mondai_breakdown": [
+          {
+            "mondai_number": "int",
+            "skill_domain": "string",
+            "correct": "int",
+            "total": "int",
+            "accuracy_pct": "float",
+            "earned_weight": "float",
+            "max_weight": "float"
+          }
+        ],
+        "graded_passages": [
+          {
+            "id": "int",
+            "mondai_number": "int",
+            "title": "string",
+            "content_ja": "string",
+            "content_furigana_html": "string",
+            "translation_vi": "string",
+            "media_image_url": "string | null",
+            "transcript_ja": "string",
+            "transcript_vi": "string"
+          }
+        ],
+        "graded_questions": [
+          {
+            "id": "int",
+            "section_code": "string",
+            "passage_id": "int | null",
+            "skill_domain": "string",
+            "mondai_number": "int",
+            "question_number": "int",
+            "stem_ja": "string",
+            "stem_furigana_html": "string",
+            "options": "string[] (full text always revealed after submit)",
+            "hide_option_text_in_exam": "bool",
+            "star_target_index": "int | null",
+            "star_correct_order": "int[] | null",
+            "selected_option": "int | null",
+            "correct_option": "int | null",
+            "is_correct": "bool",
+            "is_flagged": "bool",
+            "weight": "float",
+            "explanation_vi": "string",
+            "evidence_quote_ja": "string",
+            "audio_url": "string | null",
+            "image_url": "string | null",
+            "tags": "string[]"
+          }
+        ],
+        "next_section_code": "string | null",
+        "final_jlpt_result": {
+          "col1_language": "int (0..60)",
+          "col2_reading": "int (0..60)",
+          "col3_listening": "int (0..60)",
+          "total": "int (0..180)",
+          "passed": "bool",
+          "fail_reasons": "string[]"
+        }
+      }
+    },
+    "GET /api/dict/search": {
+      "query": {
+        "q": "string (required)",
+        "tab": "all | vocab | kanji | grammar (default all)",
+        "limit": "int (default 20)"
+      },
+      "response": {
+        "query": "string",
+        "latency_ms": "float",
+        "vocab": [
+          {
+            "id": "int",
+            "word_ja": "string",
+            "reading_kana": "string",
+            "romaji": "string",
+            "han_viet": "string",
+            "meaning_vi": "string",
+            "meaning_en": "string",
+            "example_ja": "string",
+            "example_vi": "string",
+            "pos_tags": "string",
+            "category_tags": "string",
+            "audio_url": "string | null",
+            "jlpt_level": "string",
+            "is_user_saved": "bool"
+          }
+        ],
+        "kanji": [
+          {
+            "id": "int",
+            "literal": "string",
+            "han_viet": "string",
+            "onyomi": "string[]",
+            "kunyomi": "string[]",
+            "radical": "string",
+            "stroke_count": "int",
+            "jlpt_level": "string",
+            "meaning_vi": "string",
+            "meaning_en": "string",
+            "svg_paths": "string[]"
+          }
+        ],
+        "grammar": [
+          {
+            "id": "int",
+            "pattern_ja": "string",
+            "reading_kana": "string",
+            "meaning_vi": "string",
+            "formation_rule": "string",
+            "explanation_vi": "string",
+            "examples": [{"ja": "string", "vi": "string"}],
+            "jlpt_level": "string"
+          }
+        ]
+      }
+    },
+    "GET /api/dict/kanji/{literal}": {
+      "response": {
+        "kanji": "KanjiEntry",
+        "related_vocab": "VocabEntry[]"
+      }
+    },
+    "POST /api/dict/analyze-selection": {
+      "request": {
+        "text": "string"
+      },
+      "response": {
+        "text": "string",
+        "tokens": [
+          {
+            "surface": "string",
+            "lemma": "string",
+            "reading_kana": "string",
+            "pos": "string"
+          }
+        ],
+        "vocab_matches": "VocabEntry[]",
+        "kanji_breakdown": "KanjiEntry[]",
+        "grammar_matches": "GrammarEntry[]"
+      }
+    },
+    "GET /api/flashcards": {
+      "query": {
+        "tag": "optional: string",
+        "category": "optional: Hán Việt | Thuần Nhật | Katakana | Phó từ | Từ láy",
+        "saved_only": "optional: bool",
+        "due_only": "optional: bool",
+        "q": "optional: string",
+        "limit": "int (default 40)",
+        "offset": "int (default 0)"
+      },
+      "response": {
+        "total": "int",
+        "cards": [
+          {
+            "id": "int",
+            "word_ja": "string",
+            "reading_kana": "string",
+            "romaji": "string",
+            "han_viet": "string",
+            "meaning_vi": "string",
+            "meaning_en": "string",
+            "example_ja": "string",
+            "example_vi": "string",
+            "category_tags": "string",
+            "audio_url": "string | null",
+            "example_audio_url": "string | null",
+            "jlpt_level": "string",
+            "srs_repetitions": "int",
+            "srs_interval_days": "int",
+            "srs_ease_factor": "float",
+            "srs_next_review_at": "string | null",
+            "is_user_saved": "bool"
+          }
+        ]
+      }
+    },
+    "POST /api/flashcards/save": {
+      "request": {
+        "vocab_id": "int | null",
+        "word_ja": "string",
+        "reading_kana": "string (default '')",
+        "han_viet": "string (default '')",
+        "meaning_vi": "string (default '')"
+      },
+      "response": {
+        "card": "Flashcard"
+      }
+    },
+    "POST /api/flashcards/{card_id}/review": {
+      "request": {
+        "quality": "int (0..5)"
+      },
+      "response": {
+        "card_id": "int",
+        "srs_repetitions": "int",
+        "srs_interval_days": "int",
+        "srs_ease_factor": "float",
+        "srs_next_review_at": "string"
+      }
+    },
+    "GET /api/speaking/prompts": {
+      "query": {
+        "prompt_type": "shadowing | mondai5_reflex (default shadowing)",
+        "limit": "int (default 20)"
+      },
+      "response": {
+        "prompts": [
+          {
+            "id": "string",
+            "question_id": "int | null",
+            "prompt_type": "shadowing | mondai5_reflex",
+            "title": "string",
+            "prompt_ja": "string",
+            "reference_ja": "string",
+            "reference_kana": "string",
+            "translation_vi": "string",
+            "audio_url": "string | null"
+          }
+        ]
+      }
+    },
+    "POST /api/speaking/evaluate": {
+      "request": "multipart/form-data: audio (UploadFile), reference_ja (str), prompt_type (shadowing|mondai5_reflex), question_id (optional int)",
+      "response": {
+        "session_id": "int",
+        "prompt_type": "string",
+        "reference_ja": "string",
+        "reference_kana": "string",
+        "transcript_ja": "string",
+        "transcript_kana": "string",
+        "mora_accuracy_pct": "float",
+        "speech_rate_mora_sec": "float",
+        "duration_sec": "float",
+        "engine_device": "string",
+        "mora_diff": [
+          {
+            "mora": "string",
+            "status": "correct | missing | extra | sub",
+            "expected": "string | null",
+            "actual": "string | null"
+          }
+        ]
+      }
+    },
+    "GET /api/mistakes/due": {
+      "query": {
+        "limit": "int (default 50)",
+        "include_graduated": "bool (default false)"
+      },
+      "response": {
+        "total_due": "int",
+        "items": [
+          {
+            "srs_id": "int",
+            "question_id": "int",
+            "mistake_count": "int",
+            "consecutive_correct": "int",
+            "interval_days": "int",
+            "next_review_at": "string",
+            "graduated": "bool",
+            "question": "GradedQuestion"
+          }
+        ]
+      }
+    },
+    "POST /api/mistakes/{question_id}/review": {
+      "request": {
+        "is_correct": "bool"
+      },
+      "response": {
+        "question_id": "int",
+        "consecutive_correct": "int",
+        "interval_days": "int",
+        "ease_factor": "float",
+        "next_review_at": "string",
+        "graduated": "bool"
+      }
+    },
+    "GET /api/quarantine": {
+      "query": {
+        "limit": "int (default 50)",
+        "offset": "int (default 0)"
+      },
+      "response": {
+        "total": "int",
+        "items": [
+          {
+            "id": "int",
+            "exam_title": "string",
+            "section_code": "string",
+            "skill_domain": "string",
+            "mondai_number": "int",
+            "question_number": "int",
+            "stem_ja": "string",
+            "options": "string[]",
+            "correct_option": "int | null",
+            "explanation_vi": "string",
+            "source_path": "string",
+            "audio_url": "string | null",
+            "image_url": "string | null",
+            "tags": "string[]"
+          }
+        ]
+      }
+    },
+    "PUT /api/quarantine/{question_id}": {
+      "request": {
+        "stem_ja": "string",
+        "options": "string[] (len 3 or 4)",
+        "correct_option": "int (1..len(options))",
+        "explanation_vi": "string (default '')",
+        "skill_domain": "optional: string",
+        "mondai_number": "optional: int"
+      },
+      "response": {
+        "id": "int",
+        "status": "active",
+        "correct_option": "int"
+      }
+    },
+    "DELETE /api/quarantine/{question_id}": {
+      "response": {
+        "deleted": true,
+        "id": "int"
+      }
+    },
+    "GET /media/{bucket}/{filepath}": {
+      "buckets": ["audio", "images", "anki", "riki"],
+      "headers": {
+        "Accept-Ranges": "bytes",
+        "Range": "optional bytes=start-end -> 206 Partial Content"
+      }
+    }
+  }
+}
